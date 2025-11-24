@@ -35,19 +35,16 @@ st.markdown("""
 # --- Model Loading with Caching ---
 @st.cache_resource
 def load_prediction_model(model_path):
-    """
-    Loads the Keras model from the .h5 file.
-    Cached to prevent reloading on every interaction.
-    """
     if not os.path.exists(model_path):
         return None
     try:
+        # Native loading for .keras files is much more stable
         model = tf.keras.models.load_model(model_path)
         return model
     except Exception as e:
         st.error(f"Error loading model: {e}")
         return None
-
+    
 # --- Image Preprocessing ---
 def import_and_predict(image_data, model):
     """
@@ -97,7 +94,7 @@ if analysis_type == "Lung Cancer Detection":
     class_names = ["adenocarcinoma ", "benign", "squamous_cell_carcinoma"] # Update this list!
     
 elif analysis_type == "Leukemia Detection":
-    model_file = 'model2.h5'
+    model_file = 'model2.keras'
     # Define your specific classes for Leukemia here
     class_names = ["Benign", "Early", "Pre", "Pro"] # Update this list!
 
@@ -124,26 +121,28 @@ else:
             with st.spinner(f"Analyzing for {analysis_type}..."):
                 
                 try:
+                    if analysis_type == "Leukemia Detection":
+                        img_height, img_width = 300, 300
+                        
+                    elif analysis_type == "Lung Cancer Detection":
+                        img_height, img_width = 224, 224
+
                     img = tf.keras.utils.load_img(
                         file,
-                        target_size=IMG_SIZE # Uses your existing IMG_SIZE
+                        target_size=(img_height, img_width)
                     )
 
                     img_array = tf.keras.utils.img_to_array(img)
-                    img_array = tf.expand_dims(img_array, 0) # Create a batch
+                    img_array = tf.expand_dims(img_array, 0)
 
-                    # --- 4. Make the prediction ---
                     predictions = model.predict(img_array)
                     score = predictions[0]
-                    print(predictions)
 
-                    pred_class = class_names[np.argmax(score)] # Uses your existing class_names
-                    print(pred_class)
+                    pred_class_index = np.argmax(score)
+                    pred_class_name = class_names[pred_class_index]
                     pred_confidence = 100 * np.max(score)
 
-                    class_names = ["benign", "adenocarcinoma ", "squamous_cell_carcinoma"]
-
-                    st.markdown(f"### Prediction: **{pred_class}**")
+                    st.markdown(f"### Prediction: **{pred_class_name}**")
                     st.markdown(f"### Confidence: **{pred_confidence:.2f}%**")
                     
 
